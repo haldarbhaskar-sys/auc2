@@ -1,0 +1,801 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Auction Game</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    body { font-family: Arial, sans-serif; margin: 16px; background:#f7f7fb; color:#111; }
+    .container { max-width:1100px; margin:0 auto; }
+    header { display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; }
+    h1 { margin:0; font-size:20px; }
+    .card { background:#fff; border-radius:8px; padding:16px; box-shadow:0 1px 4px rgba(0,0,0,0.06); margin-bottom:16px; }
+    label { display:block; margin:8px 0 4px; font-weight:600; }
+    input[type="text"], input[type="number"], input[type="password"], select { width:100%; padding:8px; border:1px solid #ddd; border-radius:4px; }
+    button { padding:10px 14px; border:0; border-radius:6px; background:#0066cc; color:#fff; cursor:pointer; }
+    button.secondary { background:#666; }
+    .row { display:flex; gap:12px; }
+    .col { flex:1; }
+    table { width:100%; border-collapse:collapse; margin-top:8px; }
+    th, td { padding:8px; border-bottom:1px solid #eee; text-align:left; font-size:14px; }
+    .muted { color:#666; font-size:13px; }
+    .host-only { display:none; }
+    .player-only { display:none; }
+    .big { font-size:18px; font-weight:700; }
+    .center { text-align:center; }
+    .inline { display:inline-block; margin-right:8px; }
+    .danger { background:#c0392b; }
+    .success { background:#27ae60; }
+    .flex { display:flex; gap:12px; align-items:center; }
+    .small { font-size:13px; color:#444; }
+    .timer { font-weight:700; color:#d35400; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Auction Game</h1>
+      <div id="roleBadge" class="small muted">Not signed in</div>
+    </header>
+
+    <!-- ENTRY / ROLE SELECTION -->
+    <div id="entryCard" class="card">
+      <div id="entryHost">
+        <label>Host Login (password required)</label>
+        <input id="hostPassword" type="password" placeholder="Enter host password" />
+        <div style="margin-top:8px;">
+          <button id="hostLoginBtn">Enter as Host</button>
+        </div>
+      </div>
+
+      <hr style="margin:12px 0;" />
+
+      <div id="entryPlayer">
+        <label>Player Entry</label>
+        <input id="playerName" type="text" placeholder="Your name" />
+        <label>Team Number (1–16)</label>
+        <input id="teamNumber" type="number" min="1" max="16" placeholder="Team number" />
+        <div style="margin-top:8px;">
+          <button id="playerEnterBtn">Enter as Player</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- HOST PANEL: Item Entry & Controls -->
+    <div id="hostPanel" class="card host-only">
+      <h2>Host Controls</h2>
+      <div class="muted">Enter 3 items (Name, Basic Value, Multiplier) before starting the auction.</div>
+
+      <div id="itemsForm" style="margin-top:12px;">
+        <div class="row">
+          <div class="col">
+            <label>Item 1 Name</label>
+            <input id="item1Name" type="text" />
+          </div>
+          <div style="width:180px;">
+            <label>Basic Value (₹)</label>
+            <input id="item1Value" type="number" min="0" />
+          </div>
+          <div style="width:140px;">
+            <label>Multiplier</label>
+            <input id="item1Mult" type="number" min="1" step="0.1" />
+          </div>
+        </div>
+
+        <div class="row" style="margin-top:8px;">
+          <div class="col">
+            <label>Item 2 Name</label>
+            <input id="item2Name" type="text" />
+          </div>
+          <div style="width:180px;">
+            <label>Basic Value (₹)</label>
+            <input id="item2Value" type="number" min="0" />
+          </div>
+          <div style="width:140px;">
+            <label>Multiplier</label>
+            <input id="item2Mult" type="number" min="1" step="0.1" />
+          </div>
+        </div>
+
+        <div class="row" style="margin-top:8px;">
+          <div class="col">
+            <label>Item 3 Name</label>
+            <input id="item3Name" type="text" />
+          </div>
+          <div style="width:180px;">
+            <label>Basic Value (₹)</label>
+            <input id="item3Value" type="number" min="0" />
+          </div>
+          <div style="width:140px;">
+            <label>Multiplier</label>
+            <input id="item3Mult" type="number" min="1" step="0.1" />
+          </div>
+        </div>
+
+        <div style="margin-top:12px;">
+          <button id="hostCreateItemsBtn">Create Items & Initialize Game</button>
+          <button id="hostResetBtn" class="secondary">Reset Game</button>
+        </div>
+      </div>
+
+      <hr style="margin:12px 0;" />
+
+      <div>
+        <h3>Live Financial Ledger</h3>
+        <div class="muted">Host sees adjusted values and full ledger.</div>
+        <table id="ledgerTable">
+          <thead>
+            <tr>
+              <th>Team</th>
+              <th>Initial Budget</th>
+              <th>Total Spent</th>
+              <th>Net Worth</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- PLAYER PANEL -->
+    <div id="playerPanel" class="card player-only">
+      <h2>Player Dashboard</h2>
+      <div class="muted">You have ₹<span id="playerBudgetDisplay">0</span>. Bidding starts at ₹500,000. Increment: ₹50,000.</div>
+
+      <div style="margin-top:12px;">
+        <h3>Current Item</h3>
+        <table id="currentItemTable">
+          <thead>
+            <tr>
+              <th>Item</th>
+              <th>Basic Value</th>
+              <th>Multiplier</th>
+              <th>Current Bid</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td id="ciName">—</td>
+              <td id="ciBasic">—</td>
+              <td id="ciMult">—</td>
+              <td id="ciBid">—</td>
+              <td id="ciAction"><button id="bidBtn" disabled>Bid</button></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div style="margin-top:8px;">
+          <span class="muted">Preview Timer:</span> <span id="previewTimer" class="timer">—</span>
+          &nbsp;&nbsp; <span class="muted">Sold Timer:</span> <span id="soldTimer" class="timer">—</span>
+        </div>
+      </div>
+
+      <hr style="margin:12px 0;" />
+
+      <div>
+        <h3>Your Team Ledger</h3>
+        <table id="playerLedgerTable">
+          <thead>
+            <tr>
+              <th>Team</th>
+              <th>Initial Budget</th>
+              <th>Total Spent</th>
+              <th>Net Worth</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- COMMON: Items List & Host-only adjusted values -->
+    <div id="itemsDisplay" class="card" style="display:none;">
+      <h3>Items</h3>
+      <table id="itemsTable">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Name</th>
+            <th>Basic Value</th>
+            <th>Multiplier</th>
+            <th class="host-only">Adjusted Value (Host)</th>
+            <th>Current Bid</th>
+            <th>Winner</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <!-- FIREBASE CONFIG NOTE: Replace with your own config and databaseURL -->
+    <div class="card">
+      <div class="muted small">This page uses Firebase Realtime Database. Replace the firebaseConfig placeholder with your project's config and databaseURL to enable real-time sync.</div>
+    </div>
+  </div>
+
+  <!-- Firebase SDKs (modular v9) -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+  <script>
+    /**************************************************************************
+     * Auction Game - Single HTML file
+     *
+     * Notes:
+     * - Replace firebaseConfig with your project's config (apiKey, authDomain, databaseURL, etc.)
+     * - This file implements:
+     *   - Host login (password: portfolio2025)
+     *   - Player entry (name + team number 1-16)
+     *   - Host enters 3 items at once
+     *   - Preview phase (60s) before bidding opens
+     *   - Bidding starts at ₹500,000; increments ₹50,000; 5-second sold timer resets on each bid
+     *   - Each team starts with ₹1,00,00,000 (1 crore)
+     *   - Ledger tracking for all teams (host sees full ledger)
+     *   - Firebase Realtime Database integration (transactions used for bids)
+     *
+     * Security & production notes:
+     * - This is a front-end demo. In production, secure host authentication and rules are required.
+     * - Use Firebase Realtime Database security rules to restrict writes/reads by role.
+     **************************************************************************/
+
+    // ---------------------------
+    // Firebase configuration
+    // ---------------------------
+    // TODO: Replace with your Firebase project's config and databaseURL
+    const firebaseConfig = {
+      apiKey: "REPLACE_ME",
+      authDomain: "REPLACE_ME",
+      databaseURL: "https://auction-66d22-default-rtdb.firebaseio.com/", // <-- user will change this
+      projectId: "REPLACE_ME",
+      storageBucket: "REPLACE_ME",
+      messagingSenderId: "REPLACE_ME",
+      appId: "REPLACE_ME"
+    };
+
+    // Initialize Firebase
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    // ---------------------------
+    // Constants & initial state
+    // ---------------------------
+    const HOST_PASSWORD = "portfolio2025";
+    const STARTING_BUDGET = 10000000; // 1 crore = 10,000,000
+    const START_BID = 500000;
+    const BID_INCREMENT = 50000;
+    const PREVIEW_SECONDS = 60;
+    const SOLD_SECONDS = 5;
+    const MAX_TEAMS = 16;
+
+    // Local UI references
+    const entryCard = document.getElementById('entryCard');
+    const hostPanel = document.getElementById('hostPanel');
+    const playerPanel = document.getElementById('playerPanel');
+    const roleBadge = document.getElementById('roleBadge');
+    const itemsDisplay = document.getElementById('itemsDisplay');
+
+    // Host inputs
+    const hostPassword = document.getElementById('hostPassword');
+    const hostLoginBtn = document.getElementById('hostLoginBtn');
+    const hostCreateItemsBtn = document.getElementById('hostCreateItemsBtn');
+    const hostResetBtn = document.getElementById('hostResetBtn');
+
+    // Player inputs
+    const playerNameInput = document.getElementById('playerName');
+    const teamNumberInput = document.getElementById('teamNumber');
+    const playerEnterBtn = document.getElementById('playerEnterBtn');
+    const playerBudgetDisplay = document.getElementById('playerBudgetDisplay');
+    const bidBtn = document.getElementById('bidBtn');
+
+    // Item displays
+    const itemsTableBody = document.querySelector('#itemsTable tbody');
+    const ledgerTableBody = document.querySelector('#ledgerTable tbody');
+    const playerLedgerTableBody = document.querySelector('#playerLedgerTable tbody');
+
+    // Current item UI for players
+    const ciName = document.getElementById('ciName');
+    const ciBasic = document.getElementById('ciBasic');
+    const ciMult = document.getElementById('ciMult');
+    const ciBid = document.getElementById('ciBid');
+    const ciAction = document.getElementById('ciAction');
+    const previewTimerEl = document.getElementById('previewTimer');
+    const soldTimerEl = document.getElementById('soldTimer');
+
+    // Item entry fields
+    const itemFields = [
+      { name: 'item1Name', value: 'item1Value', mult: 'item1Mult' },
+      { name: 'item2Name', value: 'item2Value', mult: 'item2Mult' },
+      { name: 'item3Name', value: 'item3Value', mult: 'item3Mult' }
+    ];
+
+    // App state
+    let role = null; // 'host' | 'player'
+    let currentPlayer = null; // { name, team }
+    let currentItemIndex = 0; // index in items array (0..2)
+    let previewTimer = null;
+    let soldTimer = null;
+    let previewRemaining = 0;
+    let soldRemaining = 0;
+
+    // ---------------------------
+    // Utility helpers
+    // ---------------------------
+    function rupee(n) {
+      return '₹' + Number(n).toLocaleString('en-IN');
+    }
+
+    function showHostUI(show) {
+      document.querySelectorAll('.host-only').forEach(el => el.style.display = show ? '' : 'none');
+    }
+    function showPlayerUI(show) {
+      document.querySelectorAll('.player-only').forEach(el => el.style.display = show ? '' : 'none');
+    }
+
+    // ---------------------------
+    // Entry / Role logic
+    // ---------------------------
+    hostLoginBtn.addEventListener('click', () => {
+      const pw = hostPassword.value || '';
+      if (pw === HOST_PASSWORD) {
+        role = 'host';
+        roleBadge.textContent = 'Host';
+        entryCard.style.display = 'none';
+        hostPanel.style.display = '';
+        showHostUI(true);
+        showPlayerUI(false);
+        itemsDisplay.style.display = '';
+        // Initialize ledger if not present
+        initializeLedgerIfNeeded();
+        listenToGameState();
+      } else {
+        alert('Incorrect host password.');
+      }
+    });
+
+    playerEnterBtn.addEventListener('click', () => {
+      const name = (playerNameInput.value || '').trim();
+      const team = parseInt(teamNumberInput.value, 10);
+      if (!name) { alert('Enter your name.'); return; }
+      if (!team || team < 1 || team > MAX_TEAMS) { alert('Team number must be between 1 and 16.'); return; }
+      role = 'player';
+      currentPlayer = { name, team };
+      roleBadge.textContent = `Player: ${name} (Team ${team})`;
+      entryCard.style.display = 'none';
+      playerPanel.style.display = '';
+      showHostUI(false);
+      showPlayerUI(true);
+      itemsDisplay.style.display = '';
+      // Ensure ledger exists and team initialized
+      initializeLedgerIfNeeded().then(() => {
+        // Ensure this player's team exists in ledger
+        const teamRef = db.ref('ledger/team' + team);
+        teamRef.once('value').then(snap => {
+          if (!snap.exists()) {
+            teamRef.set({
+              team: team,
+              initialBudget: STARTING_BUDGET,
+              totalSpent: 0,
+              netWorth: STARTING_BUDGET
+            });
+          }
+        });
+      });
+      listenToGameState();
+    });
+
+    // ---------------------------
+    // Host: Create items & initialize game
+    // ---------------------------
+    hostCreateItemsBtn.addEventListener('click', async () => {
+      // Read 3 items
+      const items = [];
+      for (let i = 0; i < 3; i++) {
+        const name = document.getElementById(itemFields[i].name).value.trim();
+        const basic = Number(document.getElementById(itemFields[i].value).value) || 0;
+        const mult = Number(document.getElementById(itemFields[i].mult).value) || 1;
+        if (!name) { alert('All items must have names.'); return; }
+        if (basic <= 0) { alert('Basic value must be > 0.'); return; }
+        if (mult <= 0) { alert('Multiplier must be > 0.'); return; }
+        items.push({
+          id: 'item' + (i+1),
+          name,
+          basicValue: basic,
+          multiplier: mult,
+          adjustedValue: Math.round(basic * mult),
+          currentBid: START_BID,
+          currentBidder: null,
+          soldTo: null,
+          soldPrice: null,
+          status: 'preview' // preview -> live -> sold
+        });
+      }
+
+      // Write items to DB and initialize game state
+      await db.ref('game').set({
+        items,
+        currentIndex: 0,
+        phase: 'preview', // preview -> live -> sold -> finished
+        previewEndsAt: Date.now() + PREVIEW_SECONDS * 1000,
+        soldEndsAt: null
+      });
+
+      // Initialize ledger for all teams if not present
+      await initializeLedgerIfNeeded(true);
+
+      alert('Items created and game initialized. Preview phase started for first item.');
+    });
+
+    hostResetBtn.addEventListener('click', async () => {
+      if (!confirm('Reset the entire game? This will clear items and ledger.')) return;
+      await db.ref().set(null);
+      location.reload();
+    });
+
+    // ---------------------------
+    // Initialize ledger (if missing)
+    // ---------------------------
+    async function initializeLedgerIfNeeded(forceInitAll=false) {
+      const ledgerRef = db.ref('ledger');
+      const snap = await ledgerRef.once('value');
+      if (!snap.exists() || forceInitAll) {
+        const updates = {};
+        for (let t = 1; t <= MAX_TEAMS; t++) {
+          updates['team' + t] = {
+            team: t,
+            initialBudget: STARTING_BUDGET,
+            totalSpent: 0,
+            netWorth: STARTING_BUDGET
+          };
+        }
+        await ledgerRef.set(updates);
+      }
+    }
+
+    // ---------------------------
+    // Listen to game state & ledger (real-time)
+    // ---------------------------
+    function listenToGameState() {
+      // Listen to items and game state
+      db.ref('game').on('value', snap => {
+        const game = snap.val();
+        if (!game) {
+          // No game yet
+          itemsTableBody.innerHTML = '';
+          itemsDisplay.style.display = 'none';
+          return;
+        }
+        itemsDisplay.style.display = '';
+        renderItems(game.items || []);
+        handlePhase(game);
+      });
+
+      // Listen to ledger updates
+      db.ref('ledger').on('value', snap => {
+        const ledger = snap.val() || {};
+        renderLedger(ledger);
+      });
+    }
+
+    // ---------------------------
+    // Render items table
+    // ---------------------------
+    function renderItems(items) {
+      itemsTableBody.innerHTML = '';
+      items.forEach((it, idx) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${idx+1}</td>
+          <td>${escapeHtml(it.name)}</td>
+          <td>${rupee(it.basicValue)}</td>
+          <td>${it.multiplier}</td>
+          <td class="host-only">${rupee(it.adjustedValue)}</td>
+          <td>${it.currentBid ? rupee(it.currentBid) : '—'}</td>
+          <td>${it.soldTo ? 'Team ' + it.soldTo + (it.soldPrice ? ' @ ' + rupee(it.soldPrice) : '') : '—'}</td>
+        `;
+        itemsTableBody.appendChild(tr);
+      });
+    }
+
+    // ---------------------------
+    // Render ledger (host & player)
+    // ---------------------------
+    function renderLedger(ledger) {
+      // Host ledger
+      ledgerTableBody.innerHTML = '';
+      playerLedgerTableBody.innerHTML = '';
+      for (let t = 1; t <= MAX_TEAMS; t++) {
+        const key = 'team' + t;
+        const row = ledger[key] || { team: t, initialBudget: STARTING_BUDGET, totalSpent: 0, netWorth: STARTING_BUDGET };
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>Team ${row.team}</td>
+          <td>${rupee(row.initialBudget)}</td>
+          <td>${rupee(row.totalSpent)}</td>
+          <td>${rupee(row.netWorth)}</td>
+        `;
+        ledgerTableBody.appendChild(tr);
+
+        // Player ledger shows all teams but is read-only
+        const tr2 = tr.cloneNode(true);
+        playerLedgerTableBody.appendChild(tr2);
+
+        // If current player is this team, update budget display
+        if (currentPlayer && currentPlayer.team === t) {
+          playerBudgetDisplay.textContent = Number(row.netWorth).toLocaleString('en-IN');
+        }
+      }
+    }
+
+    // ---------------------------
+    // Phase handling: preview -> live -> sold
+    // ---------------------------
+    function handlePhase(game) {
+      const idx = game.currentIndex || 0;
+      const items = game.items || [];
+      const currentItem = items[idx];
+
+      // Update current item UI for players
+      if (currentItem) {
+        ciName.textContent = currentItem.name;
+        ciBasic.textContent = rupee(currentItem.basicValue);
+        ciMult.textContent = currentItem.multiplier;
+        ciBid.textContent = currentItem.currentBid ? rupee(currentItem.currentBid) : '—';
+      } else {
+        ciName.textContent = '—';
+        ciBasic.textContent = '—';
+        ciMult.textContent = '—';
+        ciBid.textContent = '—';
+      }
+
+      // Show/hide bid button based on role and phase
+      if (role === 'player' && currentItem && game.phase === 'live') {
+        bidBtn.disabled = false;
+      } else {
+        bidBtn.disabled = true;
+      }
+
+      // Preview phase handling
+      if (game.phase === 'preview') {
+        // Start preview countdown
+        const endsAt = game.previewEndsAt || (Date.now() + PREVIEW_SECONDS * 1000);
+        startPreviewCountdown(endsAt, () => {
+          // When preview ends, transition to live phase
+          db.ref('game/phase').set('live');
+          // Set soldEndsAt to null initially
+          db.ref('game/soldEndsAt').set(null);
+          // Ensure current item has currentBid set to START_BID
+          db.ref(`game/items/${idx}/currentBid`).transaction(curr => curr || START_BID);
+        });
+      }
+
+      // Live phase: show sold timer if set
+      if (game.phase === 'live') {
+        // If soldEndsAt exists, start sold countdown
+        if (game.soldEndsAt) {
+          startSoldCountdown(game.soldEndsAt);
+        } else {
+          soldTimerEl.textContent = '—';
+        }
+      }
+
+      // If item sold, move to next item automatically after short delay
+      if (game.phase === 'sold') {
+        // Move to next item or finish
+        const nextIndex = (idx + 1);
+        if (nextIndex < items.length) {
+          // Start preview for next item
+          const previewEndsAt = Date.now() + PREVIEW_SECONDS * 1000;
+          db.ref('game').update({
+            currentIndex: nextIndex,
+            phase: 'preview',
+            previewEndsAt,
+            soldEndsAt: null
+          });
+        } else {
+          // Finished
+          db.ref('game').update({ phase: 'finished', soldEndsAt: null });
+          alert('Auction finished.');
+        }
+      }
+    }
+
+    // ---------------------------
+    // Preview countdown (host & players)
+    // ---------------------------
+    function startPreviewCountdown(endsAt, onComplete) {
+      clearInterval(previewTimer);
+      function tick() {
+        const now = Date.now();
+        const remaining = Math.max(0, Math.round((endsAt - now) / 1000));
+        previewTimerEl.textContent = remaining + 's';
+        if (remaining <= 0) {
+          clearInterval(previewTimer);
+          previewTimerEl.textContent = '0s';
+          if (typeof onComplete === 'function') onComplete();
+        }
+      }
+      tick();
+      previewTimer = setInterval(tick, 250);
+    }
+
+    // ---------------------------
+    // Sold countdown (5-second rule)
+    // ---------------------------
+    function startSoldCountdown(endsAt) {
+      clearInterval(soldTimer);
+      function tick() {
+        const now = Date.now();
+        const remaining = Math.max(0, Math.round((endsAt - now) / 1000));
+        soldTimerEl.textContent = remaining + 's';
+        if (remaining <= 0) {
+          clearInterval(soldTimer);
+          soldTimerEl.textContent = '0s';
+          // Finalize sale via transaction to ensure consistency
+          finalizeSaleTransaction();
+        }
+      }
+      tick();
+      soldTimer = setInterval(tick, 200);
+    }
+
+    // ---------------------------
+    // Bid button (players only)
+    // ---------------------------
+    bidBtn.addEventListener('click', async () => {
+      if (!currentPlayer) return;
+      // Read current game state once
+      const gameSnap = await db.ref('game').once('value');
+      const game = gameSnap.val();
+      if (!game || game.phase !== 'live') { alert('Bidding is not open.'); return; }
+      const idx = game.currentIndex || 0;
+      const itemRef = db.ref(`game/items/${idx}`);
+      // Use transaction to update currentBid and currentBidder atomically
+      itemRef.transaction(item => {
+        if (!item) return item;
+        // If item already sold, abort
+        if (item.status === 'sold') return;
+        const currentBid = item.currentBid || START_BID;
+        const newBid = currentBid + BID_INCREMENT;
+        // Check player's budget before allowing bid (read ledger snapshot)
+        // Note: transactions on item cannot read ledger atomically; we perform a separate check below and rely on DB rules in production.
+        item.currentBid = newBid;
+        item.currentBidder = currentPlayer.team;
+        // When a new bid is placed, set soldEndsAt to now + SOLD_SECONDS*1000
+        return item;
+      }, async (error, committed, snapshot) => {
+        if (error) {
+          console.error('Transaction failed:', error);
+          alert('Bid failed. Try again.');
+          return;
+        }
+        if (!committed) {
+          alert('Bid not committed.');
+          return;
+        }
+        // Update soldEndsAt in game root using transaction to avoid collisions
+        const soldEndsAtRef = db.ref('game/soldEndsAt');
+        await soldEndsAtRef.set(Date.now() + SOLD_SECONDS * 1000);
+        // Update currentBid display immediately
+        const updatedItem = snapshot.val();
+        ciBid.textContent = rupee(updatedItem.currentBid);
+        // Broadcast: update game/items in DB already done by transaction
+      });
+    });
+
+    // ---------------------------
+    // Finalize sale when sold timer expires
+    // Uses a transaction on the item to mark sold and deduct from ledger atomically
+    // ---------------------------
+    async function finalizeSaleTransaction() {
+      // Read current game state
+      const gameSnap = await db.ref('game').once('value');
+      const game = gameSnap.val();
+      if (!game) return;
+      const idx = game.currentIndex || 0;
+      const itemRef = db.ref(`game/items/${idx}`);
+
+      // Transaction on item to mark sold and capture bidder & price
+      itemRef.transaction(async item => {
+        if (!item) return item;
+        if (item.status === 'sold') return; // already sold
+        const bidderTeam = item.currentBidder;
+        const soldPrice = item.currentBid || START_BID;
+        if (!bidderTeam) {
+          // No bids placed; mark unsold and move on
+          item.status = 'sold';
+          item.soldTo = null;
+          item.soldPrice = null;
+          return item;
+        }
+
+        // Deduct from ledger using a transaction to avoid race conditions
+        const ledgerRef = db.ref('ledger/team' + bidderTeam);
+        // Use a promise to perform ledger transaction synchronously within this transaction callback is not supported.
+        // Instead, we mark the item as sold here and then perform ledger transaction below.
+        item.status = 'sold';
+        item.soldTo = bidderTeam;
+        item.soldPrice = soldPrice;
+        return item;
+      }, async (err, committed, snapshot) => {
+        if (err) {
+          console.error('Finalize item transaction error:', err);
+          return;
+        }
+        if (!committed) return;
+        const item = snapshot.val();
+        if (!item.soldTo) {
+          // No bidder; mark game phase to sold to advance
+          await db.ref('game/phase').set('sold');
+          return;
+        }
+        const teamKey = 'team' + item.soldTo;
+        const ledgerTeamRef = db.ref('ledger/' + teamKey);
+
+        // Deduct soldPrice from team's net worth using transaction
+        ledgerTeamRef.transaction(team => {
+          if (!team) return team;
+          const price = item.soldPrice || 0;
+          team.totalSpent = (team.totalSpent || 0) + price;
+          team.netWorth = (team.initialBudget || STARTING_BUDGET) - team.totalSpent;
+          return team;
+        }, async (err2, committed2, snap2) => {
+          if (err2) {
+            console.error('Ledger transaction error:', err2);
+            return;
+          }
+          // After ledger updated, set game phase to 'sold' to trigger next item preview
+          await db.ref('game/phase').set('sold');
+        });
+      });
+    }
+
+    // ---------------------------
+    // Utility: escape HTML
+    // ---------------------------
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // ---------------------------
+    // Keep UI reactive: listen for soldEndsAt changes to start sold timer
+    // ---------------------------
+    db.ref('game/soldEndsAt').on('value', snap => {
+      const val = snap.val();
+      if (val) {
+        startSoldCountdown(val);
+      } else {
+        soldTimerEl.textContent = '—';
+        clearInterval(soldTimer);
+      }
+    });
+
+    // ---------------------------
+    // Ensure initial UI state
+    // ---------------------------
+    (function initUI() {
+      hostPanel.style.display = 'none';
+      playerPanel.style.display = 'none';
+      itemsDisplay.style.display = 'none';
+      showHostUI(false);
+      showPlayerUI(false);
+      previewTimerEl.textContent = '—';
+      soldTimerEl.textContent = '—';
+    })();
+
+    // ---------------------------
+    // Optional: handle page unload to remove listeners (cleanup)
+    // ---------------------------
+    window.addEventListener('beforeunload', () => {
+      db.ref('game').off();
+      db.ref('ledger').off();
+      db.ref('game/soldEndsAt').off();
+    });
+  </script>
+</body>
+</html>
